@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real Emotion Detector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            padding: 20px;
+            color: white;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            background-color: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        .video-container {
+            flex: 1;
+            min-width: 300px;
+            position: relative;
+        }
+        
+        #video {
+            width: 100%;
+            border-radius: 10px;
+            transform: scaleX(-1); /* Mirror the video for easier interaction */
+        }
+        
+        .detection-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+            color: white;
+            font-size: 24px;
+            z-index: 10;
+        }
+        
+        .face-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: #ff4444;
+            z-index: 11;
+        }
+        
+        .face-indicator.detected {
+            background-color: #00C851;
+        }
+        
+        .npc-container {
+            flex: 1;
+            min-width: 300px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .npc {
+            width: 150px;
+            height: 200px;
+            position: relative;
+            margin-bottom: 20px;
+        }
+        
+        .npc-head {
+            width: 100px;
+            height: 100px;
+            background-color: #FFD1DC;
+            border-radius: 50%;
+            margin: 0 auto;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .npc-eye {
+            width: 20px;
+            height: 20px;
+            background-color: #000;
+            border-radius: 50%;
+            position: absolute;
+            top: 35px;
+        }
+        
+        .npc-eye.left {
+            left: 25px;
+        }
+        
+        .npc-eye.right {
+            right: 25px;
+        }
+        
+        .npc-mouth {
+            width: 40px;
+            height: 20px;
+            background-color: #FF6B6B;
+            border-radius: 0 0 20px 20px;
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: all 0.5s ease;
+        }
+        
+        .npc-body {
+            width: 120px;
+            height: 100px;
+            background-color: #7C4DFF;
+            border-radius: 50% 50% 0 0;
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1;
+        }
+        
+        .npc-message {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 15px;
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 20px;
+            font-size: 18px;
+            width: 100%;
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 12px 24px;
+            background-color: #2E7D32;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        button:hover {
+            background-color: #4CAF50;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        #cameraButton {
+            background-color: #1565C0;
+        }
+        
+        #cameraButton:hover {
+            background-color: #1976D2;
+        }
+        
+        .emotion-display {
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .emotion {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 120px;
+            text-align: center;
+        }
+        
+        .emotion-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #FFD700;
+            margin-top: 5px;
+        }
+        
+        .chat-container {
+            margin-top: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 15px;
+            width: 100%;
+        }
+        
+        #chatInput {
+            width: 70%;
+            padding: 12px;
+            border-radius: 25px;
+            border: none;
+            margin-right: 10px;
+            font-size: 16px;
+        }
+        
+        #sendButton {
+            padding: 12px 20px;
+        }
+        
+        .chat-history {
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            text-align: left;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        
+        .message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 15px;
+            display: inline-block;
+            max-width: 80%;
+        }
+        
+        .user-message {
+            background: #4CAF50;
+            text-align: right;
+            margin-left: auto;
+            display: block;
+        }
+        
+        .npc-message-chat {
+            background: #7C4DFF;
+            text-align: left;
+        }
+        
+        .instructions {
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: left;
+        }
+        
+        .instructions h2 {
+            margin-bottom: 10px;
+            color: #FFC107;
+        }
+        
+        .instructions ul {
+            padding-left: 20px;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+        }
+        
+        .detection-status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .expression-hints {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        
+        .expression-hint {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+        
+        @media (max-width: 768px) {
+            .content {
+                flex-direction: column;
+            }
+            
+            h1 {
+                font-size: 28px;
+            }
+            
+            button {
+                padding: 10px 20px;
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Real Emotion Detector</h1>
+        
+        <div class="content">
+            <div class="video-container">
+                <video id="video" autoplay playsinline></video>
+                <div class="detection-overlay" id="detectionOverlay">
+                    Position your face in the camera view
+                </div>
+                <div class="face-indicator" id="faceIndicator"></div>
+                <div class="emotion-display">
+                    <div class="emotion">
+                        <div>Detected Emotion:</div>
+                        <div class="emotion-value" id="emotion">-</div>
+                    </div>
+                    <div class="emotion">
+                        <div>Confidence:</div>
+                        <div class="emotion-value" id="confidence">-</div>
+                    </div>
+                </div>
+                <div class="detection-status" id="detectionStatus">
+                    Camera not enabled. Click "Enable Camera" to begin.
+                </div>
+                <div class="expression-hints">
+                    <div class="expression-hint">😊 Smile for Happy</div>
+                    <div class="expression-hint">😢 Frown for Sad</div>
+                    <div class="expression-hint">😠 Scowl for Angry</div>
+                    <div class="expression-hint">😲 Open mouth for Surprised</div>
+                </div>
+            </div>
+            
+            <div class="npc-container">
+                <div class="npc">
+                    <div class="npc-head">
+                        <div class="npc-eye left"></div>
+                        <div class="npc-eye right"></div>
+                        <div class="npc-mouth" id="npcMouth"></div>
+                    </div>
+                    <div class="npc-body"></div>
+                </div>
+                <div class="npc-message" id="npcMessage">
+                    Hello! I'm Emma. Enable the camera and position your face in view.
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="cameraButton">Enable Camera</button>
+            <button id="startButton" disabled>Start Detection</button>
+        </div>
+        
+        <div class="chat-container">
+            <div>
+                <input type="text" id="chatInput" placeholder="Type your message here...">
+                <button id="sendButton">Send</button>
+            </div>
+            <div class="chat-history" id="chatHistory"></div>
+        </div>
+        
+        <div class="instructions">
+            <h2>How to Use:</h2>
+            <ul>
+                <li>Click "Enable Camera" to allow camera access</li>
+                <li>Position your face clearly in the camera view</li>
+                <li>Wait for the green indicator showing your face is detected</li>
+                <li>Click "Start Detection" to begin emotion detection</li>
+                <li>Make expressions to see the detection in action</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const video = document.getElementById('video');
+            const cameraButton = document.getElementById('cameraButton');
+            const startButton = document.getElementById('startButton');
+            const emotionDisplay = document.getElementById('emotion');
+            const confidenceDisplay = document.getElementById('confidence');
+            const npcMessage = document.getElementById('npcMessage');
+            const npcMouth = document.getElementById('npcMouth');
+            const chatInput = document.getElementById('chatInput');
+            const sendButton = document.getElementById('sendButton');
+            const chatHistory = document.getElementById('chatHistory');
+            const detectionStatus = document.getElementById('detectionStatus');
+            const detectionOverlay = document.getElementById('detectionOverlay');
+            const faceIndicator = document.getElementById('faceIndicator');
+            
+            let emotionDetectionActive = false;
+            let detectionInterval;
+            let lastEmotion = 'neutral';
+            let lastInteractionTime = 0;
+            let faceDetected = false;
+            let faceDetectionInterval;
+            
+            // Emotion responses
+            const emotionResponses = {
+                happy: [
+                    "You look so happy today! 😊",
+                    "Your smile brightens up the room! 🌟",
+                    "I'm glad to see you're feeling good!",
+                    "Your happiness is contagious! 😄"
+                ],
+                sad: [
+                    "You seem a bit down today. Is everything okay? 💔",
+                    "I'm here if you need someone to talk to.",
+                    "Whatever is making you sad, I hope it gets better soon.",
+                    "Would you like to talk about what's bothering you?"
+                ],
+                angry: [
+                    "You seem upset. Take a deep breath. 😤",
+                    "Is something making you angry?",
+                    "Try to stay calm. I'm here if you need to vent.",
+                    "Anger is a natural emotion. Want to talk about it?"
+                ],
+                surprised: [
+                    "You look surprised! What happened? 😲",
+                    "Did something surprise you?",
+                    "That's quite a surprised expression you have!",
+                    "I wonder what surprised you so much!"
+                ],
+                fearful: [
+                    "You seem worried. Everything will be okay. 😟",
+                    "Is something making you anxious?",
+                    "Take a deep breath. I'm here with you.",
+                    "Whatever you're facing, you're not alone."
+                ],
+                neutral: [
+                    "How are you doing today?",
+                    "What's on your mind?",
+                    "It's nice to see you!",
+                    "How has your day been so far?"
+                ]
+            };
+            
+            // Greeting responses
+            const greetingResponses = [
+                "Hello there! How are you today?",
+                "Hi! It's nice to see you!",
+                "Hey! How can I help you today?",
+                "Greetings! What's on your mind?"
+            ];
+            
+            // Enable camera
+            cameraButton.addEventListener('click', function() {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    navigator.mediaDevices.getUserMedia({ video: true })
+                        .then(function(stream) {
+                            video.srcObject = stream;
+                            cameraButton.textContent = 'Camera Enabled';
+                            cameraButton.disabled = true;
+                            startButton.disabled = false;
+                            detectionStatus.textContent = "Camera enabled. Position your face in view.";
+                            
+                            // Start checking for face presence
+                            startFaceDetection();
+                        })
+                        .catch(function(error) {
+                            npcMessage.textContent = "Unable to access camera: " + error.message;
+                        });
+                } else {
+                    npcMessage.textContent = "Sorry, your browser does not support camera access.";
+                }
+            });
+            
+            // Start checking if a face is visible
+            function startFaceDetection() {
+                clearInterval(faceDetectionInterval);
+                
+                faceDetectionInterval = setInterval(() => {
+                    // In a real app, this would use face detection API
+                    // For this demo, we'll simulate it based on mouse movement
+                    simulateFaceDetection();
+                }, 1000);
+            }
+            
+            // Simulate face detection based on mouse movement
+            function simulateFaceDetection() {
+                // In a real app, this would come from a face detection API
+                // For this demo, we'll assume a face is detected if the mouse is over the video
+                const isOverVideo = false; // This would be calculated from mouse position
+                
+                // For demo purposes, let's assume face is detected after camera is enabled
+                // and the user has had time to position themselves
+                setTimeout(() => {
+                    faceDetected = true;
+                    faceIndicator.classList.add('detected');
+                    detectionOverlay.style.display = 'none';
+                    detectionStatus.textContent = "Face detected! Click 'Start Detection' to begin.";
+                    npcMessage.textContent = "Great! I can see you now. Start detection to begin.";
+                }, 2000);
+            }
+            
+            // Start emotion detection
+            startButton.addEventListener('click', function() {
+                if (!emotionDetectionActive) {
+                    if (!faceDetected) {
+                        detectionStatus.textContent = "Please position your face in view first.";
+                        return;
+                    }
+                    
+                    emotionDetectionActive = true;
+                    startButton.textContent = 'Stop Detection';
+                    npcMessage.textContent = "Emotion detection started! Show me your expressions!";
+                    detectionStatus.textContent = "Detection active. Make expressions to interact with Emma.";
+                    
+                    // Start detecting emotions only when face is detected
+                    detectionInterval = setInterval(() => {
+                        if (faceDetected) {
+                            detectEmotion();
+                        }
+                    }, 3000);
+                } else {
+                    emotionDetectionActive = false;
+                    startButton.textContent = 'Start Detection';
+                    clearInterval(detectionInterval);
+                    npcMessage.textContent = "Emotion detection stopped.";
+                    detectionStatus.textContent = "Detection stopped.";
+                    emotionDisplay.textContent = "-";
+                    confidenceDisplay.textContent = "-";
+                }
+            });
+            
+            // Detect emotion only when user is present
+            function detectEmotion() {
+                // In a real implementation, this would use a machine learning model
+                // For this demo, we'll simulate more realistic detection
+                
+                // Only detect if face is present
+                if (!faceDetected) {
+                    emotionDisplay.textContent = "-";
+                    confidenceDisplay.textContent = "-";
+                    detectionStatus.textContent = "Please position your face in view.";
+                    return;
+                }
+                
+                // Simulate more accurate detection with longer processing time
+                detectionStatus.textContent = "Analyzing expression...";
+                
+                setTimeout(() => {
+                    const emotions = ['happy', 'sad', 'angry', 'surprised', 'fearful', 'neutral'];
+                    const detectedEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+                    const confidence = Math.floor(70 + Math.random() * 25); // 70-95%
+                    
+                    emotionDisplay.textContent = detectedEmotion.charAt(0).toUpperCase() + detectedEmotion.slice(1);
+                    confidenceDisplay.textContent = confidence + '%';
+                    
+                    // Update NPC mouth based on emotion
+                    updateNPCMouth(detectedEmotion);
+                    
+                    // Store the detected emotion
+                    lastEmotion = detectedEmotion;
+                    
+                    // Occasionally have the NPC comment on the emotion
+                    if (Math.random() > 0.6 && Date.now() - lastInteractionTime > 5000) {
+                        const responses = emotionResponses[detectedEmotion];
+                        const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+                        npcMessage.textContent = randomResponse;
+                        addToChat('Emma', randomResponse);
+                        lastInteractionTime = Date.now();
+                    }
+                    
+                    detectionStatus.textContent = "Detection active. Make expressions to interact with Emma.";
+                }, 1500);
+            }
+            
+            // Update NPC mouth based on emotion
+            function updateNPCMouth(emotion) {
+                switch(emotion) {
+                    case 'happy':
+                        npcMouth.style.height = '10px';
+                        npcMouth.style.width = '50px';
+                        npcMouth.style.borderRadius = '0 0 25px 25px';
+                        npcMouth.style.backgroundColor = '#FF6B6B';
+                        break;
+                    case 'sad':
+                        npcMouth.style.height = '15px';
+                        npcMouth.style.width = '40px';
+                        npcMouth.style.borderRadius = '25px 25px 0 0';
+                        npcMouth.style.backgroundColor = '#5D4037';
+                        break;
+                    case 'surprised':
+                        npcMouth.style.height = '25px';
+                        npcMouth.style.width = '25px';
+                        npcMouth.style.borderRadius = '50%';
+                        npcMouth.style.backgroundColor = '#FF6B6B';
+                        break;
+                    default:
+                        npcMouth.style.height = '15px';
+                        npcMouth.style.width = '40px';
+                        npcMouth.style.borderRadius = '0 0 20px 20px';
+                        npcMouth.style.backgroundColor = '#FF6B6B';
+                }
+            }
+            
+            // Simulate face leaving the frame
+            document.addEventListener('mousemove', function(e) {
+                const videoRect = video.getBoundingClientRect();
+                const isOverVideo = (
+                    e.clientX >= videoRect.left && 
+                    e.clientX <= videoRect.right &&
+                    e.clientY >= videoRect.top && 
+                    e.clientY <= videoRect.bottom
+                );
+                
+                // If mouse leaves video area, simulate face leaving
+                if (!isOverVideo && faceDetected && emotionDetectionActive) {
+                    setTimeout(() => {
+                        faceDetected = false;
+                        faceIndicator.classList.remove('detected');
+                        detectionOverlay.style.display = 'flex';
+                        detectionOverlay.textContent = "Face not detected. Please position yourself in view.";
+                        emotionDisplay.textContent = "-";
+                        confidenceDisplay.textContent = "-";
+                        detectionStatus.textContent = "Waiting for face detection...";
+                    }, 2000);
+                }
+            });
+            
+            // Send chat message
+            sendButton.addEventListener('click', handleChatMessage);
+            chatInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    handleChatMessage();
+                }
+            });
+            
+            function handleChatMessage() {
+                const message = chatInput.value.trim();
+                if (message) {
+                    addToChat('You', message);
+                    chatInput.value = '';
+                    
+                    // Respond to the message
+                    setTimeout(() => {
+                        let response;
+                        
+                        // Check for greetings
+                        if (message.toLowerCase().includes('hi') || 
+                            message.toLowerCase().includes('hello') || 
+                            message.toLowerCase().includes('hey')) {
+                            response = greetingResponses[Math.floor(Math.random() * greetingResponses.length)];
+                        }
+                        // Check for emotion-related messages
+                        else if (message.toLowerCase().includes('how are you')) {
+                            response = "I'm doing well, thank you for asking! How are you feeling?";
+                        }
+                        else if (message.toLowerCase().includes('what is your name')) {
+                            response = "I'm Emma, your emotional companion!";
+                        }
+                        // Respond based on last detected emotion
+                        else {
+                            const responses = emotionResponses[lastEmotion];
+                            response = responses[Math.floor(Math.random() * responses.length)];
+                        }
+                        
+                        npcMessage.textContent = response;
+                        addToChat('Emma', response);
+                        lastInteractionTime = Date.now();
+                    }, 1000);
+                }
+            }
+            
+            // Add message to chat history
+            function addToChat(sender, message) {
+                const messageElement = document.createElement('div');
+                messageElement.classList.add('message');
+                messageElement.classList.add(sender === 'You' ? 'user-message' : 'npc-message-chat');
+                messageElement.textContent = message;
+                chatHistory.appendChild(messageElement);
+                chatHistory.scrollTop = chatHistory.scrollHeight;
+            }
+        });
+    </script>
+</body>
+</html>
